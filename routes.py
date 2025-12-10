@@ -6,11 +6,14 @@ import logging
 from db.base import get_db
 from services.wine_service import (
     get_wine_by_id, 
-    search_wines, 
+    search_wines,
+    create_wine,
+    get_wines_by_ids,
 )
 from schemas.wine import SearchRequest, SearchResponse, WineSearchResult
 from services.google_search_service import get_search_service
 from services.text_extractor import extract_text_from_urls
+from services.llm_extractor import get_wine_extractor
 
 
 logger = logging.getLogger(__name__)
@@ -64,7 +67,48 @@ async def search_wine(
                 logger.warning(f"Insufficient text extracted for query: {query}")
                 return SearchResponse(results=[])
 
-            logger.info(f"Text extracted successfully for query: {query}, but LLM processing not yet implemented")
+            try:
+                extractor = get_wine_extractor()
+                extracted_wines = await extractor.extract_wines_from_text(
+                    extracted_text,
+                    query,
+                    max_wines=request.limit
+                )
+
+                if not extracted_wines:
+                    logger.info(f"LLM extracted no wines for query: {query}")
+                    return SearchResponse(results=[])
+
+                wine_ids = []
+                for wine_data in extracted_wines:
+                    try:
+                        existing_wine = await get_wine_by_id(db, wine_data["id"])
+                        print(f"Existing wine: {existing_wine}")
+                        if not existing_wine:
+                            created_wine = await create_wine(db, wine_data)
+                            wine_ids.append(created_wine.id)
+                            logger.info(f"Created new wine: {created_wine.id}")
+                        else:
+                            wine_ids.append(existing_wine.id)
+                    except Exception as e:
+                        logger.error(f"Failed to save wine {wine_data.get('id', 'unknown')}: {e}")
+                        continue
+
+                logger.info(f"Wine IDs: {wine_ids}")
+                
+                if not wine_ids:
+                    logger.warning(f"No wines saved to database for query: {query}")
+                    return SearchResponse(results=[])
+                
+                wines = await get_wines_by_ids(db, wine_ids)
+                results = [wine_to_search_result(wine) for wine in wines]
+                
+                return SearchResponse(results=results)
+                    
+            except ValueError as e:
+                logger.warning(f"OpenAI API not configured: {e}")
+                return SearchResponse(results=[])
+
             return SearchResponse(results=[])
 
         except Exception as e:

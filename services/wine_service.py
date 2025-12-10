@@ -18,6 +18,13 @@ async def get_wine_by_id(db: AsyncSession, wine_id: str) -> Optional[Wine]:
     return result.scalar_one_or_none()
 
 
+async def get_wines_by_ids(db: AsyncSession, wine_ids: List[str]) -> List[Wine]:
+    if not wine_ids:
+        return []
+    result = await db.execute(select(Wine).where(Wine.id.in_(wine_ids)))
+    return list(result.scalars().all())
+
+
 async def search_wines(
     db: AsyncSession, 
     query: str, 

@@ -7,7 +7,7 @@ from db.base import Base
 class Wine(Base):
     __tablename__ = "wines"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(String, primary_key=True)
     display_label = Column(String, nullable=False)
     producer = Column(String)
     wine_name = Column(String)

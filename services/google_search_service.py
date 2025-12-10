@@ -63,7 +63,6 @@ class GoogleSearchService:
         return await self.search(enhanced_query, num_results=num_results)
 
 
-# Create a singleton instance
 _search_service: Optional[GoogleSearchService] = None
 
 
