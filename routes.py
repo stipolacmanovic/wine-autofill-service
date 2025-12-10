@@ -10,6 +10,7 @@ from services.wine_service import (
 )
 from schemas.wine import SearchRequest, SearchResponse, WineSearchResult
 from services.google_search_service import get_search_service
+from services.text_extractor import extract_text_from_urls
 
 
 logger = logging.getLogger(__name__)
@@ -51,14 +52,19 @@ async def search_wine(
         try:
             search_service = get_search_service()
 
-            search_results = await search_service.search_wine(query, num_results=5)
-
-            logger.info(f"Found {len(search_results)} google search results for query: {query}")
-                
+            search_results = await search_service.search_wine(query, num_results=5)                
             if not search_results:
                 logger.info(f"No google search results for query: {query}")
                 return SearchResponse(results=[])
         
+            urls = [result['link'] for result in search_results[:3]]
+            extracted_text = await extract_text_from_urls(urls, max_urls=3)
+
+            if not extracted_text:
+                logger.warning(f"Insufficient text extracted for query: {query}")
+                return SearchResponse(results=[])
+
+            logger.info(f"Text extracted successfully for query: {query}, but LLM processing not yet implemented")
             return SearchResponse(results=[])
 
         except Exception as e:
