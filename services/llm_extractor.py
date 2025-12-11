@@ -117,13 +117,6 @@ Example format:
 
 JSON array:"""
 
-        logger.debug(f"Prompt length: {len(prompt)} characters")
-
-        print(f"Prompt----------------------------------------: {prompt}")
-        print(f"Text----------------------------------------: {text}")
-        print(f"Query----------------------------------------: {query}")
-        print(f"Max wines----------------------------------------: {max_wines}")
-
         try:
             response = await self.client.chat.completions.create(
                 model=self.model,

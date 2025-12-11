@@ -12,7 +12,7 @@ from services.wine_service import (
     get_cached_search,
     cache_search
 )
-from schemas.wine import SearchRequest, SearchResponse, WineSearchResult
+from schemas.wine import SearchRequest, SearchResponse, WineSearchResult, WineObject
 from services.google_search_service import get_search_service
 from services.text_extractor import extract_text_from_urls
 from services.llm_extractor import get_wine_extractor
@@ -33,6 +33,38 @@ def wine_to_search_result(wine) -> WineSearchResult:
         country=wine.country,
         region=wine.region,
         appellation=wine.appellation
+    )
+
+
+def wine_to_object(wine) -> WineObject:
+    grapes = None
+    if wine.grapes:
+        from schemas.wine import GrapeVarietal
+        try:
+            if isinstance(wine.grapes, list):
+                grapes = [GrapeVarietal(**g) if isinstance(g, dict) else g for g in wine.grapes]
+        except Exception as e:
+            logger.warning(f"Error converting grapes for wine {wine.id}: {e}")
+            grapes = None
+    
+    return WineObject(
+        id=wine.id,
+        display_label=wine.display_label,
+        producer=wine.producer,
+        wine_name=wine.wine_name,
+        vintage=wine.vintage,
+        country=wine.country,
+        region=wine.region,
+        appellation=wine.appellation,
+        style=wine.style,
+        colour=wine.colour,
+        sweetness=wine.sweetness,
+        sparkling=wine.sparkling if wine.sparkling is not None else False,
+        grapes=grapes,
+        abv=wine.abv,
+        notes=wine.notes,
+        source=wine.source,
+        confidence=wine.confidence
     )
 
 
@@ -135,3 +167,19 @@ async def search_wine(
     except Exception as e:
         logger.error(f"Unexpected error in search wine for query {query}: {e}")
         return SearchResponse(results=[])
+
+
+@router.get("/{wine_id}", response_model=WineObject)
+async def get_wine_details(
+    wine_id: str,
+    db: AsyncSession = Depends(get_db)
+):
+    wine = await get_wine_by_id(db, wine_id)
+    
+    if not wine:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Wine with ID '{wine_id}' not found"
+        )
+    
+    return wine_to_object(wine)
