@@ -9,6 +9,8 @@ from services.wine_service import (
     search_wines,
     create_wine,
     get_wines_by_ids,
+    get_cached_search,
+    cache_search
 )
 from schemas.wine import SearchRequest, SearchResponse, WineSearchResult
 from services.google_search_service import get_search_service
@@ -46,11 +48,24 @@ async def search_wine(
     query_lower = query.lower()
 
     try:
-        wines = await search_wines(db, query_lower, limit=request.limit)
+        cached = await get_cached_search(db, query_lower)
+        logger.info(f"Cached: {cached}")
+        if cached:
+            wine_ids = cached.wine_ids[:request.limit * 2]
+            wines = await get_wines_by_ids(db, wine_ids)
+            
+            if wines:
+                wines = wines[:request.limit]
+                
+                results = [wine_to_search_result(wine) for wine in wines]
+                logger.info(f"Cache hit for query: {query}")
+                return SearchResponse(results=results)
 
-        if wines:
-            results = [wine_to_search_result(wine) for wine in wines]
-            return SearchResponse(results=results)
+        # wines = await search_wines(db, query_lower, limit=request.limit)
+
+        # if wines:
+        #     results = [wine_to_search_result(wine) for wine in wines]
+        #     return SearchResponse(results=results)
 
         try:
             search_service = get_search_service()
@@ -83,11 +98,10 @@ async def search_wine(
                 for wine_data in extracted_wines:
                     try:
                         existing_wine = await get_wine_by_id(db, wine_data["id"])
-                        print(f"Existing wine: {existing_wine}")
                         if not existing_wine:
                             created_wine = await create_wine(db, wine_data)
                             wine_ids.append(created_wine.id)
-                            logger.info(f"Created new wine: {created_wine.id}")
+                            logger.info(f"Created new win: {created_wine.id}")
                         else:
                             wine_ids.append(existing_wine.id)
                     except Exception as e:
@@ -101,7 +115,10 @@ async def search_wine(
                     return SearchResponse(results=[])
                 
                 wines = await get_wines_by_ids(db, wine_ids)
+                logger.info(f"Wines--------: {wines}")
                 results = [wine_to_search_result(wine) for wine in wines]
+
+                await cache_search(db, query_lower, wine_ids)
                 
                 return SearchResponse(results=results)
                     
@@ -118,5 +135,3 @@ async def search_wine(
     except Exception as e:
         logger.error(f"Unexpected error in search wine for query {query}: {e}")
         return SearchResponse(results=[])
-
-

@@ -59,7 +59,6 @@ async def extract_text_from_url(url: str, timeout: float = 10.0) -> Optional[str
             try:
                 await client.aclose()
             except (AttributeError, Exception):
-                # Suppress cleanup errors that can occur with httpx async clients
                 pass
 
 
@@ -70,7 +69,7 @@ async def extract_text_from_urls(urls: List[str], max_urls: int = 5) -> str:
     
     for url in urls_to_process:
         text = await extract_text_from_url(url)
-        if text and len(text) > 100:  # Only include substantial content
+        if text:
             texts.append(text)
     
     combined_text = "\n\n---\n\n".join(texts)
