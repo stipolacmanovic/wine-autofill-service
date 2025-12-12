@@ -28,16 +28,8 @@ uvicorn main:app --reload
 The API will be available at:
 - API: http://127.0.0.1:8000
 - Interactive API docs: http://127.0.0.1:8000/docs
-- Alternative API docs: http://127.0.0.1:8000/redoc
 
 ## Project Structure
-
-```
-.
-├── main.py           # FastAPI application
-├── requirements.txt  # Python dependencies
-└── README.md        # This file
-```
 
 ## Development
 

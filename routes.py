@@ -81,7 +81,6 @@ async def search_wine(
 
     try:
         cached = await get_cached_search(db, query_lower)
-        logger.info(f"Cached: {cached}")
         if cached:
             wine_ids = cached.wine_ids[:request.limit * 2]
             wines = await get_wines_by_ids(db, wine_ids)
@@ -93,11 +92,11 @@ async def search_wine(
                 logger.info(f"Cache hit for query: {query}")
                 return SearchResponse(results=results)
 
-        # wines = await search_wines(db, query_lower, limit=request.limit)
+        wines = await search_wines(db, query_lower, limit=request.limit)
 
-        # if wines:
-        #     results = [wine_to_search_result(wine) for wine in wines]
-        #     return SearchResponse(results=results)
+        if wines:
+            results = [wine_to_search_result(wine) for wine in wines]
+            return SearchResponse(results=results)
 
         try:
             search_service = get_search_service()
@@ -147,7 +146,6 @@ async def search_wine(
                     return SearchResponse(results=[])
                 
                 wines = await get_wines_by_ids(db, wine_ids)
-                logger.info(f"Wines--------: {wines}")
                 results = [wine_to_search_result(wine) for wine in wines]
 
                 await cache_search(db, query_lower, wine_ids)

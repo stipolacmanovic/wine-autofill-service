@@ -2,6 +2,8 @@ from contextlib import asynccontextmanager
 import logging
 from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from db.base import init_db, get_db
 from routes import router
 
@@ -42,12 +44,14 @@ app.add_middleware(
 
 app.include_router(router)
 
+try:
+    app.mount("/static", StaticFiles(directory="static"), name="static")
+except Exception:
+    pass
+
 @app.get("/")
 async def root():
-    return {"message": "Welcome to Wine Autofill Service"}
-
-
-@app.get("/health")
-async def health_check():
-    return {"status": "healthy"}
-
+    try:
+        return FileResponse("static/index.html")
+    except Exception:
+        return {"message": "Welcome to Wine Autofill Service", "docs": "/docs"}
